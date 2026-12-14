@@ -1,0 +1,19 @@
+name: dijital-insan
+channels:
+  - conda-forge
+  - defaults
+dependencies:
+  - python=3.12
+  - numpy>=1.26
+  - scipy>=1.11
+  - matplotlib>=3.8
+  - pytest>=8.0
+  # İsteğe bağlı ileri ölçek motorları (tam ölçekli HPC / dış entegrasyonlar için):
+  # - openmm
+  # - rdkit
+  # - jax
+  # - pytorch
+  # - python-libsbml
+  # - cobra
+  # - pip:
+  #     - pyphysicell

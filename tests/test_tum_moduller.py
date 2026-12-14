@@ -1,0 +1,184 @@
+"""Dijital İnsan İkizi tüm katmanları, biyomimetik prototipleri ve köprüleri doğrulayan test paketi."""
+
+from __future__ import annotations
+
+import importlib.util
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+KOK_DIZIN = Path(__file__).resolve().parents[1]
+if str(KOK_DIZIN) not in sys.path:
+    sys.path.insert(0, str(KOK_DIZIN))
+
+from cekirdek_simulasyon.katman_1_molekuler import (
+    KinesinMolekulerMotor,
+    baglanma_serbest_enerjisi,
+    iyon_kanali_blokaji,
+)
+from cekirdek_simulasyon.katman_2_organel import MitokondriEnerjiModeli
+from cekirdek_simulasyon.katman_3_hucre import (
+    GenetikMantikKapisi,
+    KardiyomiyositVeHepatositModeli,
+)
+from cekirdek_simulasyon.katman_4_doku_malzeme import DokuDifuzyonSimulasyonu
+from cekirdek_simulasyon.katman_5_organ_donanim import (
+    FitzHughNagumoKalpVeNoron,
+    WindkesselDamarPompasi,
+)
+from cekirdek_simulasyon.katman_6_sistem_aglari import BaroreseptorOtonomKontrol
+from cekirdek_simulasyon.katman_7_tum_organizma import CokBolmeliPBPKModeli
+from kopruler.olcek_koprusu import OlcekKoprusu, vekil_model_kiyasla
+from tip_ve_klinik_uygulama.sanal_ilac_ve_tedavi_testi import SanalKlinikDeneyHatti
+
+
+def _modul_yukle(goreli_yol: str, modul_adi: str):
+    tam_yol = KOK_DIZIN / goreli_yol
+    spec = importlib.util.spec_from_file_location(modul_adi, tam_yol)
+    assert spec is not None and spec.loader is not None
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul
+
+
+class TestCekirdekSimulasyon(unittest.TestCase):
+    """Katman 1 - 7 çekirdek simülasyon modüllerinin fiziksel doğrulama testleri."""
+
+    def test_katman_1_molekuler(self) -> None:
+        self.assertEqual(iyon_kanali_blokaji(0.0, 2.0), 0.0)
+        self.assertAlmostEqual(iyon_kanali_blokaji(2.0, 2.0), 0.5)
+        self.assertGreater(iyon_kanali_blokaji(5.0, 2.0), iyon_kanali_blokaji(1.0, 2.0))
+        self.assertLess(baglanma_serbest_enerjisi(1e-6), 0.0)
+
+        motor = KinesinMolekulerMotor()
+        self.assertGreater(motor.hiz_hesapla(1.0), motor.hiz_hesapla(5.0))
+        self.assertEqual(motor.hiz_hesapla(10.0), 0.0)
+        self.assertGreater(motor.mekanik_verimlilik(3.0), 0.0)
+
+    def test_katman_2_organel(self) -> None:
+        mito = MitokondriEnerjiModeli()
+        self.assertGreater(mito.atp_kaybi_orani(6.0), mito.atp_kaybi_orani(1.0))
+        self.assertGreater(mito.atp_sentaz_verimi(180.0), 0.7)
+
+        dusuk_doz = mito.ros_ve_atp_dinamigi_simule_et(0.5)
+        yuksek_doz = mito.ros_ve_atp_dinamigi_simule_et(10.0)
+        self.assertGreater(dusuk_doz["atp_seviyesi"][-1], yuksek_doz["atp_seviyesi"][-1])
+        self.assertGreater(yuksek_doz["ros_seviyesi"][-1], dusuk_doz["ros_seviyesi"][-1])
+
+    def test_katman_3_hucre(self) -> None:
+        kapi = GenetikMantikKapisi()
+        self.assertGreater(kapi.ve_kapisi(0.9, 0.9), kapi.ve_kapisi(0.9, 0.1))
+        self.assertGreater(kapi.degil_kapisi(0.1), kapi.degil_kapisi(0.9))
+
+        hucre = KardiyomiyositVeHepatositModeli()
+        self.assertGreater(hucre.apd90_hesapla(0.8), hucre.apd90_hesapla(0.1))
+        self.assertGreater(hucre.cyp450_yikim_hizi(3.0, 0.0), hucre.cyp450_yikim_hizi(3.0, 0.8))
+
+    def test_katman_4_doku(self) -> None:
+        doku = DokuDifuzyonSimulasyonu(izgara_boyutu=(15, 15))
+        doku.merkez_kaynak_ekle(5.0)
+        alan = doku.adim_at(adim_sayisi=40)
+        self.assertTrue(np.all(np.isfinite(alan)))
+        self.assertTrue(np.all(alan >= 0.0))
+        self.assertGreater(alan[7, 7], alan[0, 0])
+        with self.assertRaises(ValueError):
+            doku.adim_at(adim_sayisi=1, dt=doku.maks_kararli_dt * 2.0)
+
+    def test_katman_5_organ(self) -> None:
+        fhn = FitzHughNagumoKalpVeNoron().simule_et(uyari_akimi=0.5, sure_ms=80.0)
+        self.assertTrue(np.all(np.isfinite(fhn["zar_potansiyeli"])))
+        self.assertGreater(np.ptp(fhn["zar_potansiyeli"]), 0.5)
+
+        windkessel = WindkesselDamarPompasi().simule_et(sure_s=3.0)
+        basinc = windkessel["arteriyel_basinc_mmHg"]
+        self.assertTrue(np.all(np.isfinite(basinc)))
+        self.assertTrue(np.all(basinc > 20.0))
+
+    def test_katman_6_sistem(self) -> None:
+        otonom = BaroreseptorOtonomKontrol()
+        sonuc = otonom.simule_et(qtc_araligi_ms=460.0, sure_saat=8.0)
+        self.assertTrue(np.all(np.isfinite(sonuc["kalp_hizi_bpm"])))
+        self.assertTrue(np.all(np.isfinite(sonuc["map_mmHg"])))
+
+    def test_katman_7_tum_organizma(self) -> None:
+        pbpk = CokBolmeliPBPKModeli()
+        dusuk = pbpk.simule_et(doz_umol=50.0)
+        yuksek = pbpk.simule_et(doz_umol=150.0)
+        self.assertTrue(np.all(np.isfinite(yuksek["plazma_uM"])))
+        self.assertGreater(yuksek["plazma_auc"][0], dusuk["plazma_auc"][0])
+
+
+class TestTeknolojiUretimLab(unittest.TestCase):
+    """Biyomimetik teknoloji laboratuvarı prototiplerinin doğrulama testleri."""
+
+    def test_01_noromorfik_stdp(self) -> None:
+        mod = _modul_yukle("teknoloji_uretim_lab/01_noromorfik_ai/stdp_ogrenme.py", "stdp_ogrenme")
+        katman = mod.NoromorfikSTDPKatmani(giris_sayisi=6, noron_sayisi=3)
+        rng = np.random.default_rng(1)
+        giris = (rng.random((60, 6)) < 0.25).astype(float)
+        rapor = katman.egit_sekans(giris)
+        self.assertGreater(rapor["tahmini_enerji_nJ"], 0.0)
+        self.assertTrue(np.all((katman.agirliklar >= 0.0) & (katman.agirliklar <= 1.0)))
+
+    def test_02_otonom_siber_savunma(self) -> None:
+        mod = _modul_yukle("teknoloji_uretim_lab/02_otonom_siber_savunma/negatif_secilim.py", "negatif_secilim")
+        rng = np.random.default_rng(10)
+        normal = np.clip(rng.normal(0.5, 0.03, (150, 4)), 0.0, 1.0)
+        savunma = mod.TimusNegatifSecilimSavunmasi(dedektor_sayisi=30, esik=0.22, tohum=10)
+        savunma.egit(normal)
+        anomali = np.array([0.95, 0.05, 0.92, 0.08])
+        self.assertTrue(savunma.tehdit_algila(anomali))
+        self.assertFalse(savunma.tehdit_algila(np.array([0.5, 0.5, 0.5, 0.5])))
+
+    def test_03_adaptif_kafes(self) -> None:
+        mod = _modul_yukle("teknoloji_uretim_lab/03_kendini_onaran_aglar_malzeme/adaptif_kafes.py", "adaptif_kafes")
+        kafes = mod.AdaptifBiyomimetikKafes(boyut=(5, 5))
+        yuk = np.ones((5, 5)) * 0.8
+        kafes.hasar_uygula(2, 2, yeni_yogunluk=0.05)
+        ilk = float(kafes.yogunluk[2, 2])
+        for _ in range(15):
+            kafes.otonom_onarim_adimi(yuk)
+        self.assertGreater(kafes.yogunluk[2, 2], ilk)
+
+    def test_04_biyo_enerji_mikro_sebeke(self) -> None:
+        mod = _modul_yukle("teknoloji_uretim_lab/04_biyo_enerji_verimliligi/mikro_sebeke_metabolizma.py", "mikro_sebeke")
+        sebeke = mod.BiyoEnerjiMikroSebeke(dugum_sayisi=4)
+        sebeke.atp_doluluk = np.array([0.95, 0.25, 0.90, 0.30])
+        ilk_std = float(np.std(sebeke.atp_doluluk))
+        sonuc = sebeke.adim_dengele(np.zeros(4), np.zeros(4))
+        self.assertLess(sonuc["dengesizlik_std"], ilk_std)
+
+    def test_05_sarkomer_aktuator(self) -> None:
+        mod = _modul_yukle("teknoloji_uretim_lab/05_yumusak_robotik_aktuator/sarkomer_aktuator.py", "sarkomer_aktuator")
+        akt = mod.SarkomerYumusakAktuator()
+        yavas = akt.aktuator_cikisi(aktivasyon=1.0, uzunluk_m=0.25, kisalma_hizi_m_s=0.1)
+        hizli = akt.aktuator_cikisi(aktivasyon=1.0, uzunluk_m=0.25, kisalma_hizi_m_s=0.7)
+        self.assertGreater(yavas["kuvvet_N"], hizli["kuvvet_N"])
+        self.assertGreater(yavas["guc_W"], 0.0)
+
+
+class TestKlinikVeKopruler(unittest.TestCase):
+    """Klinik deney hattı ve çok ölçekli köprü/vekil model testleri."""
+
+    def test_sanal_klinik_deney_monotonluk(self) -> None:
+        hat = SanalKlinikDeneyHatti("TEST-DRUG", ic50_herg_uM=2.5, mitokondri_ec50_uM=4.5)
+        dusuk = hat.sanal_klinik_deney(hasta_sayisi=30, doz_uM=1.0, tohum=42)
+        yuksek = hat.sanal_klinik_deney(hasta_sayisi=30, doz_uM=6.0, tohum=42)
+        self.assertGreater(yuksek["ortalama_pik_qtc_ms"], dusuk["ortalama_pik_qtc_ms"])
+        self.assertGreater(yuksek["ortalama_pik_kc_hasari"], dusuk["ortalama_pik_kc_hasari"])
+
+    def test_olcek_koprusu_ve_vekil_model(self) -> None:
+        kopru = OlcekKoprusu()
+        sonuc = kopru.tam_boru_hatti_calistir(doz_umol=80.0)
+        self.assertGreater(sonuc["tahmini_qtc_ms"], 400.0)
+        self.assertGreater(sonuc["plazma_auc"], 0.0)
+
+        kiyas = vekil_model_kiyasla()
+        self.assertLess(kiyas["qtc_mae_ms"], 5.0)
+        self.assertLess(kiyas["atp_mae"], 0.05)
+
+
+if __name__ == "__main__":
+    unittest.main()
