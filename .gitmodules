@@ -1,0 +1,42 @@
+[submodule "ekosistem_repolari/katman_1_molekuler/openmm"]
+	path = ekosistem_repolari/katman_1_molekuler/openmm
+	url = https://github.com/openmm/openmm.git
+[submodule "ekosistem_repolari/katman_1_molekuler/boltz"]
+	path = ekosistem_repolari/katman_1_molekuler/boltz
+	url = https://github.com/jwohlwend/boltz.git
+[submodule "ekosistem_repolari/katman_2_organel/tellurium"]
+	path = ekosistem_repolari/katman_2_organel/tellurium
+	url = https://github.com/sys-bio/tellurium.git
+[submodule "ekosistem_repolari/katman_3_hucre/cells"]
+	path = ekosistem_repolari/katman_3_hucre/cells
+	url = https://github.com/Eidosoma/Cells.git
+[submodule "ekosistem_repolari/katman_3_hucre/cobrapy"]
+	path = ekosistem_repolari/katman_3_hucre/cobrapy
+	url = https://github.com/opencobra/cobrapy.git
+[submodule "ekosistem_repolari/katman_4_doku/physicell"]
+	path = ekosistem_repolari/katman_4_doku/physicell
+	url = https://github.com/MathCancer/PhysiCell.git
+[submodule "ekosistem_repolari/katman_4_doku/compucell3d"]
+	path = ekosistem_repolari/katman_4_doku/compucell3d
+	url = https://github.com/CompuCell3D/CompuCell3D.git
+[submodule "ekosistem_repolari/katman_5_organ/opencarp"]
+	path = ekosistem_repolari/katman_5_organ/opencarp
+	url = https://git.opencarp.org/openCARP/openCARP.git
+[submodule "ekosistem_repolari/katman_5_organ/neuron"]
+	path = ekosistem_repolari/katman_5_organ/neuron
+	url = https://github.com/neuronsimulator/nrn.git
+[submodule "ekosistem_repolari/katman_6_sistem/opencor"]
+	path = ekosistem_repolari/katman_6_sistem/opencor
+	url = https://github.com/OpenCOR/opencor.git
+[submodule "ekosistem_repolari/katman_6_sistem/libcellml"]
+	path = ekosistem_repolari/katman_6_sistem/libcellml
+	url = https://github.com/cellml/libcellml.git
+[submodule "ekosistem_repolari/katman_7_tum_insan/pulse_engine"]
+	path = ekosistem_repolari/katman_7_tum_insan/pulse_engine
+	url = https://gitlab.kitware.com/physiology/engine.git
+[submodule "ekosistem_repolari/katman_7_tum_insan/openhumsim_rl"]
+	path = ekosistem_repolari/katman_7_tum_insan/openhumsim_rl
+	url = https://github.com/lysyloxidase/openhumsim-rl.git
+[submodule "ekosistem_repolari/katman_2_organel/mcell"]
+	path = ekosistem_repolari/katman_2_organel/mcell
+	url = https://github.com/MCellTeam/mcell.git

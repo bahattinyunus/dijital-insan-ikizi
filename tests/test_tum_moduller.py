@@ -13,6 +13,8 @@ KOK_DIZIN = Path(__file__).resolve().parents[1]
 if str(KOK_DIZIN) not in sys.path:
     sys.path.insert(0, str(KOK_DIZIN))
 
+from adaptorler.ekosistem_envanteri import EKOSISTEM_REPOLARI, envanter_tara
+from adaptorler.motor_adaptorleri import EkosistemOrkestratoru
 from cekirdek_simulasyon.katman_1_molekuler import (
     KinesinMolekulerMotor,
     baglanma_serbest_enerjisi,
@@ -31,7 +33,9 @@ from cekirdek_simulasyon.katman_5_organ_donanim import (
 from cekirdek_simulasyon.katman_6_sistem_aglari import BaroreseptorOtonomKontrol
 from cekirdek_simulasyon.katman_7_tum_organizma import CokBolmeliPBPKModeli
 from kopruler.olcek_koprusu import OlcekKoprusu, vekil_model_kiyasla
+from kopruler.pytorch_surrogate import DijitalIkizPyTorchVekili
 from tip_ve_klinik_uygulama.sanal_ilac_ve_tedavi_testi import SanalKlinikDeneyHatti
+from tum_insan_motoru import HastaProfili, SenaryoAyarlari, TumInsanDijitalIkizi
 
 
 def _modul_yukle(goreli_yol: str, modul_adi: str):
@@ -178,6 +182,62 @@ class TestKlinikVeKopruler(unittest.TestCase):
         kiyas = vekil_model_kiyasla()
         self.assertLess(kiyas["qtc_mae_ms"], 5.0)
         self.assertLess(kiyas["atp_mae"], 0.05)
+
+
+class TestBirlesikTumInsanVeEkosistem(unittest.TestCase):
+    """Ekosistem adaptörleri, PyTorch vekil ağı ve 7 katmanlı birleşik insan motoru testleri."""
+
+    def test_ekosistem_envanteri_ve_adaptorler(self) -> None:
+        kayitlar = envanter_tara()
+        self.assertEqual(len(kayitlar), len(EKOSISTEM_REPOLARI))
+        self.assertEqual(len(kayitlar), 14)
+
+        ork = EkosistemOrkestratoru()
+        durumlar = ork.katman_durumlari()
+        self.assertEqual(len(durumlar), 7)
+
+    def test_tum_insan_senaryolari_fiziksel_tutarlilik(self) -> None:
+        ikiz = TumInsanDijitalIkizi()
+        hasta = HastaProfili()
+
+        dinlenme = ikiz.simule_et(hasta, SenaryoAyarlari.hazir_senaryo("dinlenme"))
+        egzersiz = ikiz.simule_et(hasta, SenaryoAyarlari.hazir_senaryo("egzersiz"))
+        toksik = ikiz.simule_et(hasta, SenaryoAyarlari.hazir_senaryo("ilac_toksisitesi"))
+        hipoksi = ikiz.simule_et(hasta, SenaryoAyarlari.hazir_senaryo("hipoksi"))
+        enflamasyon = ikiz.simule_et(hasta, SenaryoAyarlari.hazir_senaryo("enflamasyon"))
+
+        # Egzersizde kalp hızı dinlenmeden yüksek olmalıdır
+        self.assertGreater(
+            egzersiz["katman_ozetleri"]["katman_6_sistem"]["son_kalp_hizi_bpm"],
+            dinlenme["katman_ozetleri"]["katman_6_sistem"]["son_kalp_hizi_bpm"],
+        )
+        # İlaç toksisitesinde pik QTc dinlenmeden yüksek olmalıdır
+        self.assertGreater(
+            toksik["klinik_riskler"]["pik_qtc_ms"],
+            dinlenme["klinik_riskler"]["pik_qtc_ms"],
+        )
+        # Hipokside minimum ATP dinlenmeden düşük olmalıdır
+        self.assertLess(
+            hipoksi["klinik_riskler"]["min_atp"],
+            dinlenme["klinik_riskler"]["min_atp"],
+        )
+        # Enflamasyonda immün gen aktivasyonu dinlenmeden yüksek olmalıdır
+        self.assertGreater(
+            enflamasyon["katman_ozetleri"]["katman_3_hucre"]["immun_gen_aktivasyonu"],
+            dinlenme["katman_ozetleri"]["katman_3_hucre"]["immun_gen_aktivasyonu"],
+        )
+
+    def test_pytorch_neural_surrogate(self) -> None:
+        vekil = DijitalIkizPyTorchVekili(tohum=42)
+        egitim = vekil.egit(ornek_sayisi=60, epoch_sayisi=180)
+        self.assertLess(egitim["son_egitim_kaybi"], 0.25)
+
+        kiyas = vekil.hiz_ve_dogruluk_kiyasla(test_sayisi=10)
+        self.assertLess(kiyas["qtc_mae_ms"], 10.0)
+        self.assertLess(kiyas["atp_mae"], 0.1)
+        guvenli_doz = vekil.guvenli_doz_bul(ic50_herg_uM=2.8, mitokondri_ec50_uM=5.5, karaciger_klirens_L_h=12.0)
+        self.assertGreater(guvenli_doz, 15.0)
+        self.assertLessEqual(guvenli_doz, 160.0)
 
 
 if __name__ == "__main__":
