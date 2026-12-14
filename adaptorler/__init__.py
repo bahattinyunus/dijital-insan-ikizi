@@ -16,6 +16,7 @@ from .motor_adaptorleri import (
     SistemMotorAdaptoru,
     TumInsanMotorAdaptoru,
 )
+from .openhumsim_koprusu import OpenHumSimBirlesikUrun, openhumsim_hazir_mi
 from .standart_okuyucular import (
     cellml_ozetle,
     ekosistem_modellerini_tara,
@@ -27,6 +28,8 @@ __all__ = [
     "EKOSISTEM_REPOLARI",
     "envanter_tara",
     "envanter_ozeti_yazdir",
+    "OpenHumSimBirlesikUrun",
+    "openhumsim_hazir_mi",
     "cellml_ozetle",
     "sbml_ozetle",
     "ekosistem_modellerini_tara",

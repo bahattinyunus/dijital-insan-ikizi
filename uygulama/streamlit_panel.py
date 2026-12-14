@@ -18,6 +18,7 @@ if _KOK_DIZIN not in sys.path:
     sys.path.insert(0, _KOK_DIZIN)
 
 from adaptorler.ekosistem_envanteri import envanter_tara
+from adaptorler.openhumsim_koprusu import OpenHumSimBirlesikUrun, openhumsim_hazir_mi
 from adaptorler.standart_okuyucular import ekosistem_modellerini_tara
 from kopruler.pytorch_surrogate import DijitalIkizPyTorchVekili
 from tip_ve_klinik_uygulama.karsilastirmali_analiz import (
@@ -100,13 +101,74 @@ risk = sonuc["klinik_riskler"]
 ts = sonuc["zaman_serileri"]
 sis = sonuc["katman_ozetleri"]["katman_6_sistem"]
 
-sekme_sim, sekme_kiyas, sekme_ekosistem, sekme_vekil, sekme_lab = st.tabs([
-    "🫀 7 Katman & EKG",
+sekme_canli, sekme_sim, sekme_kiyas, sekme_ekosistem, sekme_vekil, sekme_lab = st.tabs([
+    "🚀 333-Değişkenli Canlı Ürün (OpenHumSim-RL + 7 Katman)",
+    "🫀 Hızlı 7 Katman & EKG",
     "👥 Fenotip Kıyaslama",
     "🧩 Alt Modüller & CellML/SBML",
     "⚡ PyTorch Surrogate",
     "🔬 Biyomimetik Lab",
 ])
+
+with sekme_canli:
+    st.subheader("Birleşik Canlı Dijital İnsan İkizi (Çekilen OpenHumSim-RL + Katman 1–5 Motoru)")
+    if not openhumsim_hazir_mi():
+        st.warning("OpenHumSim-RL alt modülü bulunamadı. `git submodule update --init --recursive` çalıştırın.")
+    else:
+        col_i1, col_i2, col_i3, col_i4 = st.columns(4)
+        with col_i1:
+            canli_sure = st.slider("Simülasyon Süresi (dk)", 15, 120, 45, 5, key="canli_sure")
+            canli_egzersiz = st.slider("Egzersiz Şiddeti", 0.0, 1.0, 0.35, 0.05, key="canli_egz")
+        with col_i2:
+            canli_karb = st.slider("Oral Karbonhidrat Öğünü (g)", 0.0, 120.0, 50.0, 5.0, key="canli_karb")
+            canli_insulin = st.slider("İnsülin Dozu (ünite)", 0.0, 15.0, 0.0, 0.5, key="canli_ins")
+        with col_i3:
+            canli_ilac = st.slider("Oral İlaç Dozu (mg)", 0.0, 300.0, 100.0, 10.0, key="canli_ilac")
+            canli_fio2 = st.slider("Solunan Oksijen (FiO2)", 0.14, 0.60, 0.21, 0.01, key="canli_fio2")
+        with col_i4:
+            canli_salin = st.slider("IV Serum Fizyolojik (mL)", 0.0, 1000.0, 0.0, 50.0, key="canli_salin")
+            st.caption("Çekirdek: OpenHumSim-RL (333 fizyolojik değişken) + Katman 1–5 hERG/ATP/EKG/Doku")
+
+        canli_urun = OpenHumSimBirlesikUrun()
+        canli_sonuc = canli_urun.simule_et(
+            sure_dk=float(canli_sure),
+            adim_dk=5.0,
+            egzersiz_siddeti=canli_egzersiz,
+            oral_karbonhidrat_g=canli_karb,
+            insülin_unite=canli_insulin,
+            oral_ilac_mg=canli_ilac,
+            fio2=canli_fio2,
+            serum_salin_ml=canli_salin,
+        )
+        oz = canli_sonuc["son_ozet"]
+        cs = canli_sonuc["seriler"]
+
+        m1, m2, m3, m4, m5 = st.columns(5)
+        m1.metric("Nabız / Tansiyon", f"{oz['kalp_hizi_bpm']:.1f} bpm", delta=f"{oz['tansiyon_mmHg']} mmHg")
+        m2.metric("SpO2 / Kan pH", f"%{oz['spo2_yuzde']:.1f}", delta=f"pH {oz['kan_ph']:.2f}")
+        m3.metric("Glikoz / İnsülin", f"{oz['glikoz_mg_dl']:.1f} mg/dL", delta=f"{oz['insulin_uU_ml']:.1f} uU/mL")
+        m4.metric("GFR / Potasyum", f"{oz['gfr_ml_dk']:.1f} mL/dk", delta=f"K+ {oz['potasyum_mmol_l']:.2f}")
+        m5.metric("Pik QTc / Min ATP", f"{oz['pik_qtc_ms']:.1f} ms", delta=f"ATP {oz['min_atp']:.2f}")
+
+        st.subheader("Canlı P-QRS-T EKG Dalga Formu (OpenHumSim-RL PBPK + K+ → Katman 1–5)")
+        st.line_chart({"EKG (mV)": canli_sonuc["ekg_sinyali"]["ekg_mV"]})
+
+        g1, g2 = st.columns(2)
+        with g1:
+            st.subheader("Kardiyovasküler & Asit-Baz (OpenHumSim-RL)")
+            st.line_chart({
+                "Kalp Hızı (bpm)": cs["kalp_hizi_bpm"],
+                "MAP (mmHg)": cs["map_mmHg"],
+                "SpO2 (%)": cs["spo2_yuzde"],
+            })
+        with g2:
+            st.subheader("Dalla Man Glikoz–İnsülin–Laktat & PBPK")
+            st.line_chart({
+                "Glikoz (mg/dL)": cs["glikoz_mg_dl"],
+                "İnsülin (uU/mL)": cs["insulin_uU_ml"],
+                "Laktat (mmol/L)": cs["laktat_mmol_l"],
+                "hERG Blokajı (%)": cs["herg_blokaj_yuzde"],
+            })
 
 with sekme_sim:
     c1, c2, c3, c4 = st.columns(4)

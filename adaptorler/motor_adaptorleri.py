@@ -199,11 +199,19 @@ class SistemMotorAdaptoru(TemelMotorAdaptoru):
 class TumInsanMotorAdaptoru(TemelMotorAdaptoru):
     katman_no = 7
     ad = "Pulse Physiology Engine / OpenHumSim Adaptörü"
-    aday_paketler = ("pulse", "openhumsim")
+    aday_paketler = ("pulse", "openhumsim_rl")
     submodule_yollari = (
         "ekosistem_repolari/katman_7_tum_insan/pulse_engine",
         "ekosistem_repolari/katman_7_tum_insan/openhumsim_rl",
     )
+
+    def arka_uc_durumu(self) -> dict[str, Any]:
+        durum = super().arka_uc_durumu()
+        from adaptorler.openhumsim_koprusu import openhumsim_hazir_mi
+
+        if openhumsim_hazir_mi():
+            durum["aktif_arka_uc"] = "canli_submodule:openhumsim_rl+cekirdek_fizik"
+        return durum
 
     def calistir(self, doz_umol: float = 80.0, karaciger_klirens_L_h: float = 12.0) -> dict[str, Any]:
         pbpk = CokBolmeliPBPKModeli(karaciger_klirens_L_h=karaciger_klirens_L_h).simule_et(

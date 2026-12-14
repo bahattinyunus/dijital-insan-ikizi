@@ -15,6 +15,7 @@ if str(KOK_DIZIN) not in sys.path:
 
 from adaptorler.ekosistem_envanteri import EKOSISTEM_REPOLARI, envanter_tara
 from adaptorler.motor_adaptorleri import EkosistemOrkestratoru
+from adaptorler.openhumsim_koprusu import OpenHumSimBirlesikUrun, openhumsim_hazir_mi
 from adaptorler.standart_okuyucular import ekosistem_modellerini_tara
 from cekirdek_simulasyon.katman_1_molekuler import (
     KinesinMolekulerMotor,
@@ -294,6 +295,15 @@ class TestBirlesikTumInsanVeEkosistem(unittest.TestCase):
         r_kiyas = client.post("/klinik-karsilastir", json={"senaryo_tipi": "ilac_toksisitesi"})
         self.assertEqual(r_kiyas.status_code, 200)
         self.assertEqual(len(r_kiyas.json()["fenotipler"]), 4)
+
+    def test_openhumsim_canli_submodule_entegrasyonu(self) -> None:
+        self.assertTrue(openhumsim_hazir_mi())
+        urun = OpenHumSimBirlesikUrun()
+        sonuc = urun.simule_et(sure_dk=15.0, adim_dk=5.0, egzersiz_siddeti=0.4, oral_karbonhidrat_g=40.0, oral_ilac_mg=100.0)
+        self.assertGreaterEqual(sonuc["toplam_durum_degiskeni"], 300)
+        self.assertGreater(sonuc["son_ozet"]["kalp_hizi_bpm"], 60.0)
+        self.assertGreater(sonuc["son_ozet"]["spo2_yuzde"], 85.0)
+        self.assertTrue(np.all(np.isfinite(sonuc["ekg_sinyali"]["ekg_mV"])))
 
 
 if __name__ == "__main__":
