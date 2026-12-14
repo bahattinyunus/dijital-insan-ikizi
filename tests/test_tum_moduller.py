@@ -15,6 +15,7 @@ if str(KOK_DIZIN) not in sys.path:
 
 from adaptorler.ekosistem_envanteri import EKOSISTEM_REPOLARI, envanter_tara
 from adaptorler.motor_adaptorleri import EkosistemOrkestratoru
+from adaptorler.standart_okuyucular import ekosistem_modellerini_tara
 from cekirdek_simulasyon.katman_1_molekuler import (
     KinesinMolekulerMotor,
     baglanma_serbest_enerjisi,
@@ -29,11 +30,20 @@ from cekirdek_simulasyon.katman_4_doku_malzeme import DokuDifuzyonSimulasyonu
 from cekirdek_simulasyon.katman_5_organ_donanim import (
     FitzHughNagumoKalpVeNoron,
     WindkesselDamarPompasi,
+    ekg_dalgasi_uret,
 )
-from cekirdek_simulasyon.katman_6_sistem_aglari import BaroreseptorOtonomKontrol
+from cekirdek_simulasyon.katman_6_sistem_aglari import (
+    BaroreseptorOtonomKontrol,
+    RenalElektrolitDengesi,
+    SolunumVeKanGazlariModeli,
+)
 from cekirdek_simulasyon.katman_7_tum_organizma import CokBolmeliPBPKModeli
 from kopruler.olcek_koprusu import OlcekKoprusu, vekil_model_kiyasla
 from kopruler.pytorch_surrogate import DijitalIkizPyTorchVekili
+from tip_ve_klinik_uygulama.karsilastirmali_analiz import (
+    KarsilastirmaliDijitalIkizAnalizi,
+    rapor_olustur_markdown,
+)
 from tip_ve_klinik_uygulama.sanal_ilac_ve_tedavi_testi import SanalKlinikDeneyHatti
 from tum_insan_motoru import HastaProfili, SenaryoAyarlari, TumInsanDijitalIkizi
 
@@ -238,6 +248,52 @@ class TestBirlesikTumInsanVeEkosistem(unittest.TestCase):
         guvenli_doz = vekil.guvenli_doz_bul(ic50_herg_uM=2.8, mitokondri_ec50_uM=5.5, karaciger_klirens_L_h=12.0)
         self.assertGreater(guvenli_doz, 15.0)
         self.assertLessEqual(guvenli_doz, 160.0)
+
+    def test_ekg_solunum_renal_ve_standart_okuyucular(self) -> None:
+        ekg_normal = ekg_dalgasi_uret(kalp_hizi_bpm=72.0, qtc_ms=400.0)
+        ekg_uzun = ekg_dalgasi_uret(kalp_hizi_bpm=72.0, qtc_ms=485.0)
+        self.assertTrue(np.all(np.isfinite(ekg_normal["ekg_mV"])))
+        self.assertGreater(ekg_uzun["qt_suresi_ms"][0], ekg_normal["qt_suresi_ms"][0])
+
+        sol_norm = SolunumVeKanGazlariModeli().hesapla(oksijen_orani=1.0)
+        sol_hip = SolunumVeKanGazlariModeli().hesapla(oksijen_orani=0.45)
+        self.assertLess(sol_hip["spo2_yuzde"], sol_norm["spo2_yuzde"])
+        self.assertGreater(sol_hip["solunum_hizi_dk"], sol_norm["solunum_hizi_dk"])
+
+        ren_norm = RenalElektrolitDengesi().hesapla(map_mmHg=93.0)
+        ren_hipo = RenalElektrolitDengesi(bazal_potasyum_mEq_L=3.1).hesapla(map_mmHg=72.0)
+        self.assertLess(ren_hipo["gfr_ml_dk"], ren_norm["gfr_ml_dk"])
+        self.assertGreater(ren_hipo["qtc_elektrolit_carpani"], 1.0)
+
+        modeller = ekosistem_modellerini_tara(limit=6)
+        self.assertGreaterEqual(len(modeller), 2)
+        formatlar = {m["format"] for m in modeller}
+        self.assertIn("CellML", formatlar)
+
+    def test_karsilastirmali_analiz_rapor_ve_api(self) -> None:
+        from fastapi.testclient import TestClient
+        from uygulama.api_sunucusu import app
+
+        senaryo = SenaryoAyarlari.hazir_senaryo("ilac_toksisitesi")
+        tablo = KarsilastirmaliDijitalIkizAnalizi().fenotipleri_kiyasla(senaryo)
+        self.assertEqual(len(tablo), 4)
+
+        sonuc = TumInsanDijitalIkizi().simule_et(senaryo=senaryo)
+        rapor = rapor_olustur_markdown(sonuc)
+        self.assertIn("Dijital İnsan İkizi Simülasyon Raporu", rapor)
+
+        client = TestClient(app)
+        r_saglik = client.get("/saglik")
+        self.assertEqual(r_saglik.status_code, 200)
+        self.assertEqual(r_saglik.json()["durum"], "hazir")
+
+        r_sim = client.post("/simule-et", json={"senaryo_tipi": "egzersiz", "egzersiz_siddeti": 0.7})
+        self.assertEqual(r_sim.status_code, 200)
+        self.assertIn("klinik_riskler", r_sim.json())
+
+        r_kiyas = client.post("/klinik-karsilastir", json={"senaryo_tipi": "ilac_toksisitesi"})
+        self.assertEqual(r_kiyas.status_code, 200)
+        self.assertEqual(len(r_kiyas.json()["fenotipler"]), 4)
 
 
 if __name__ == "__main__":

@@ -16,12 +16,20 @@ from .motor_adaptorleri import (
     SistemMotorAdaptoru,
     TumInsanMotorAdaptoru,
 )
+from .standart_okuyucular import (
+    cellml_ozetle,
+    ekosistem_modellerini_tara,
+    sbml_ozetle,
+)
 
 __all__ = [
     "RepoKaydi",
     "EKOSISTEM_REPOLARI",
     "envanter_tara",
     "envanter_ozeti_yazdir",
+    "cellml_ozetle",
+    "sbml_ozetle",
+    "ekosistem_modellerini_tara",
     "MolekulerMotorAdaptoru",
     "OrganelMotorAdaptoru",
     "HucreMotorAdaptoru",

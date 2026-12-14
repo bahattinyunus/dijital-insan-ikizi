@@ -1,10 +1,12 @@
 """
-Dijital İnsan İkizi - İnteraktif Streamlit Simülasyon ve Tersine Mühendislik Paneli.
+Dijital İnsan İkizi - İnteraktif Streamlit Simülasyon, Klinik Analiz ve
+Biyomimetik Tersine Mühendislik Kontrol Paneli.
 Çalıştırmak için: streamlit run uygulama/streamlit_panel.py
 """
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -16,8 +18,22 @@ if _KOK_DIZIN not in sys.path:
     sys.path.insert(0, _KOK_DIZIN)
 
 from adaptorler.ekosistem_envanteri import envanter_tara
+from adaptorler.standart_okuyucular import ekosistem_modellerini_tara
 from kopruler.pytorch_surrogate import DijitalIkizPyTorchVekili
+from tip_ve_klinik_uygulama.karsilastirmali_analiz import (
+    KarsilastirmaliDijitalIkizAnalizi,
+    rapor_olustur_markdown,
+)
 from tum_insan_motoru import HastaProfili, SenaryoAyarlari, TumInsanDijitalIkizi
+
+
+def _lab_modulu_yukle(goreli_yol: str, ad: str):
+    spec = importlib.util.spec_from_file_location(ad, Path(_KOK_DIZIN) / goreli_yol)
+    assert spec is not None and spec.loader is not None
+    modul = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(modul)
+    return modul
+
 
 st.set_page_config(
     page_title="Dijital İnsan İkizi | 7 Katmanlı Simülasyon",
@@ -28,7 +44,7 @@ st.set_page_config(
 st.title("🧬 Dijital İnsan İkizi (`dijital-insan-ikizi`)")
 st.caption(
     "Atomik düzeyden tüm insan organizmasına uzanan 7 katmanlı açık kaynak simülasyon "
-    "ekosistemi, PyTorch Neural Surrogate motoru ve Biyomimetik Teknoloji Laboratuvarı."
+    "ekosistemi, sentetik EKG/solunum/renal fizyoloji, PyTorch Neural Surrogate ve Biyomimetik Ar-Ge Laboratuvarı."
 )
 
 # Yan menü: Hasta ve Senaryo Kontrolleri
@@ -40,6 +56,8 @@ with st.sidebar:
     cyp450_carpani = st.slider("CYP450 Metabolizma Hızı", 0.4, 2.0, 1.0, 0.05)
     bazal_hr = st.slider("Bazal Kalp Hızı (bpm)", 50.0, 100.0, 72.0, 1.0)
     mito_rezerv = st.slider("Mitokondriyal Rezerv", 0.5, 1.4, 1.0, 0.05)
+    bazal_gfr = st.slider("Bazal Böbrek GFR (mL/dk)", 20.0, 130.0, 95.0, 5.0)
+    bazal_k = st.slider("Serum Potasyum K+ (mEq/L)", 2.8, 5.8, 4.2, 0.1)
 
     st.divider()
     st.header("🧪 Simülasyon Senaryosu")
@@ -62,6 +80,8 @@ hasta = HastaProfili(
     cyp450_carpani=cyp450_carpani,
     bazal_kalp_hizi_bpm=bazal_hr,
     mitokondri_rezervi=mito_rezerv,
+    bazal_gfr_ml_dk=bazal_gfr,
+    bazal_potasyum_mEq_L=bazal_k,
 )
 senaryo = SenaryoAyarlari(
     senaryo_tipi=senaryo_tipi,
@@ -78,47 +98,78 @@ motor = TumInsanDijitalIkizi()
 sonuc = motor.simule_et(hasta=hasta, senaryo=senaryo)
 risk = sonuc["klinik_riskler"]
 ts = sonuc["zaman_serileri"]
+sis = sonuc["katman_ozetleri"]["katman_6_sistem"]
 
-sekme_sim, sekme_ekosistem, sekme_vekil = st.tabs([
-    "🫀 7 Katmanlı İnsan Simülasyonu",
-    "🧩 Açık Kaynak Ekosistem & Submodule'ler",
-    "⚡ PyTorch Neural Surrogate",
+sekme_sim, sekme_kiyas, sekme_ekosistem, sekme_vekil, sekme_lab = st.tabs([
+    "🫀 7 Katman & EKG",
+    "👥 Fenotip Kıyaslama",
+    "🧩 Alt Modüller & CellML/SBML",
+    "⚡ PyTorch Surrogate",
+    "🔬 Biyomimetik Lab",
 ])
 
 with sekme_sim:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Homeostazi Skoru", f"{risk['homeostazi_skoru']:.1f} / 100")
     c2.metric("Pik QTc Aralığı", f"{risk['pik_qtc_ms']:.1f} ms", delta="Riskli (>450)" if risk["aritmi_riski"] else "Normal")
-    c3.metric("Minimum Hücresel ATP", f"{risk['min_atp']:.2f}")
-    c4.metric("Son Kalp Hızı", f"{sonuc['katman_ozetleri']['katman_6_sistem']['son_kalp_hizi_bpm']:.1f} bpm")
+    c3.metric("SpO2 / Kan pH", f"%{sis['spo2_yuzde']:.1f} | {sis['kan_ph']:.2f}")
+    c4.metric("Nabız / GFR", f"{sis['son_kalp_hizi_bpm']:.1f} bpm | {sis['son_gfr_ml_dk']:.0f} mL/dk")
+
+    st.subheader("Sentetik P-QRS-T EKG Dalga Formu (Katman 3 → 5)")
+    st.line_chart({"EKG (mV)": sonuc["ekg_sinyali"]["ekg_mV"]})
 
     col_sol, col_sag = st.columns(2)
     with col_sol:
         st.subheader("Kardiyovasküler & Elektrofizyoloji (Katman 5–6)")
-        st.line_chart(
-            {
-                "QTc (ms)": ts["qtc_ms"],
-                "Kalp Hızı (bpm)": ts["kalp_hizi_bpm"],
-                "MAP (mmHg)": ts["map_mmHg"],
-            }
-        )
+        st.line_chart({
+            "QTc (ms)": ts["qtc_ms"],
+            "Kalp Hızı (bpm)": ts["kalp_hizi_bpm"],
+            "MAP (mmHg)": ts["map_mmHg"],
+        })
     with col_sag:
-        st.subheader("Organel Enerjisi & PBPK Maruziyeti (Katman 2 & 7)")
-        st.line_chart(
-            {
-                "ATP Seviyesi": ts["atp_seviyesi"],
-                "ROS Stresi": ts["ros_seviyesi"],
-                "Kalp Kons. (µM)": ts["kalp_kons_uM"],
-            }
-        )
+        st.subheader("Organel Enerjisi, Renal & PBPK (Katman 2, 6, 7)")
+        st.line_chart({
+            "ATP Seviyesi": ts["atp_seviyesi"],
+            "ROS Stresi": ts["ros_seviyesi"],
+            "Kalp Kons. (µM)": ts["kalp_kons_uM"],
+            "K+ (mEq/L)": ts["potasyum_mEq_L"],
+        })
 
     st.subheader("Katman 4: 2B Doku Mikroçevresi Difüzyon Haritası")
     st.dataframe(np.round(sonuc["doku_haritasi"], 3), width="stretch")
 
+    rapor_md = rapor_olustur_markdown(sonuc)
+    st.download_button(
+        label="📄 Klinik & Biyomimetik Raporu İndir (.md)",
+        data=rapor_md,
+        file_name=f"dijital_ikiz_raporu_{senaryo_tipi}.md",
+        mime="text/markdown",
+    )
+
+with sekme_kiyas:
+    st.subheader("4 Genetik & Klinik Fenotipte Karşılaştırmalı Analiz")
+    tablo = KarsilastirmaliDijitalIkizAnalizi().fenotipleri_kiyasla(senaryo=senaryo)
+    st.dataframe(tablo, width="stretch")
+
 with sekme_ekosistem:
-    st.subheader("7 Katmanlı Açık Kaynak Ekosistem Envanteri")
-    envanter = envanter_tara()
-    st.dataframe(envanter, width="stretch")
+    st.subheader("14 Açık Kaynak Ekosistem Alt Modülü")
+    st.dataframe(envanter_tara(), width="stretch")
+
+    st.subheader("Alt Modüllerden Canlı Ayrıştırılan CellML & SBML Modelleri")
+    standart_modeller = ekosistem_modellerini_tara(limit=10)
+    st.dataframe(
+        [
+            {
+                "Format": m["format"],
+                "Model Adı": m["model_adi"],
+                "Yol": m["goreli_yol"],
+                "Bileşen / Tür": m.get("bilesen_sayisi", m.get("tur_sayisi", 0)),
+                "Değişken / Reaksiyon": m.get("degisken_sayisi", m.get("reaksiyon_sayisi", 0)),
+            }
+            for m in standart_modeller
+        ],
+        width="stretch",
+    )
 
 with sekme_vekil:
     st.subheader("PyTorch Fizik-Kısıtlı Vekil Sinir Ağı")
@@ -138,3 +189,28 @@ with sekme_vekil:
         k3.metric("Hızlanma", f"{kiyas['hizlanma_kati']:.1f}x")
         k4.metric("Önerilen Güvenli Doz", f"{guvenli_doz:.1f} µmol")
         st.caption(f"Son eğitim kaybı: {egitim['son_egitim_kaybi']:.5f}")
+
+with sekme_lab:
+    st.subheader("Doğadan İlhamla Teknoloji Üretim Laboratuvarı")
+    col_a, col_b = st.columns(2)
+    with col_a:
+        st.markdown("**1. Kemik Dokusundan İlhamla Kendini Onaran Kafes (Wolff Yasası)**")
+        kafes_mod = _lab_modulu_yukle("teknoloji_uretim_lab/03_kendini_onaran_aglar_malzeme/adaptif_kafes.py", "adaptif_kafes")
+        kafes = kafes_mod.AdaptifBiyomimetikKafes(boyut=(6, 6))
+        yuk = np.ones((6, 6)) * 0.6
+        yuk[2:4, 2:4] = 1.4
+        kafes.hasar_uygula(3, 3)
+        for _ in range(15):
+            kafes.otonom_onarim_adimi(yuk)
+        st.dataframe(np.round(kafes.yogunluk, 2), width="stretch")
+
+    with col_b:
+        st.markdown("**2. Timüs Negatif Seçilim ile Zero-Day Siber Savunma**")
+        sav_mod = _lab_modulu_yukle("teknoloji_uretim_lab/02_otonom_siber_savunma/negatif_secilim.py", "negatif_secilim")
+        rng = np.random.default_rng(42)
+        normal = np.clip(rng.normal(0.5, 0.04, (120, 4)), 0.0, 1.0)
+        sav = sav_mod.TimusNegatifSecilimSavunmasi(dedektor_sayisi=30, esik=0.22, tohum=42)
+        sav.egit(normal)
+        anomali_sonuc = sav.tehdit_algila(np.array([0.95, 0.08, 0.91, 0.12]))
+        normal_sonuc = sav.tehdit_algila(np.array([0.50, 0.51, 0.49, 0.50]))
+        st.write(f"Zero-Day Saldırı Tespiti: `{anomali_sonuc}` | Normal Trafik Alarmı: `{normal_sonuc}`")
