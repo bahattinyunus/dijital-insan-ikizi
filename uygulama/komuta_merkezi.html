@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dijital İnsan İkizi | 7 Katmanlı Biyofizik Komuta Merkezi</title>
+  <style>
+    :root {
+      --bg: #050a14;
+      --panel: #0c1424;
+      --panel-border: #1d2d4a;
+      --cyan: #00e5ff;
+      --green: #00f59b;
+      --red: #ff3b6b;
+      --amber: #ffb800;
+      --purple: #a78bfa;
+      --text: #e2e8f0;
+      --muted: #8aa0c2;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top right, #0c1e3a 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--panel-border);
+      background: rgba(5, 10, 20, 0.9);
+      backdrop-filter: blur(8px);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .pulse-dot {
+      width: 12px; height: 12px; border-radius: 50%; background: var(--green);
+      box-shadow: 0 0 12px var(--green); animation: pulse 1.2s infinite;
+    }
+    @keyframes pulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.4); opacity: 0.6; } }
+    .brand h1 { font-size: 1.15rem; letter-spacing: 0.5px; }
+    .brand span { font-size: 0.78rem; color: var(--cyan); display: block; }
+    .badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      padding: 4px 10px; border-radius: 999px; font-size: 0.75rem; font-weight: 600;
+      border: 1px solid var(--panel-border); background: #0f1b30; color: var(--cyan);
+    }
+    .layout {
+      display: grid; grid-template-columns: 300px 320px 1fr; gap: 16px;
+      padding: 16px 24px;
+    }
+    @media (max-width: 1200px) { .layout { grid-template-columns: 1fr; } }
+    .card {
+      background: rgba(12, 20, 36, 0.92);
+      border: 1px solid var(--panel-border);
+      border-radius: 14px; padding: 16px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.35);
+    }
+    .card h2 {
+      font-size: 0.92rem; text-transform: uppercase; letter-spacing: 1px;
+      color: var(--cyan); margin-bottom: 12px; display: flex; justify-content: space-between;
+    }
+    .ctrl { margin-bottom: 11px; }
+    .ctrl label { display: flex; justify-content: space-between; font-size: 0.82rem; color: var(--muted); margin-bottom: 4px; }
+    .ctrl label b { color: var(--text); }
+    input[type=range] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+    .btn {
+      width: 100%; padding: 10px 14px; border: none; border-radius: 10px;
+      font-weight: 700; font-size: 0.88rem; cursor: pointer; margin-top: 8px;
+      transition: transform 0.1s, opacity 0.15s;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary { background: linear-gradient(135deg, #00c6ff, #0072ff); color: #fff; }
+    .btn-agent { background: linear-gradient(135deg, #00d084, #008f5a); color: #04130c; }
+    .preset-row { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 10px; }
+    .preset {
+      background: #13213b; color: var(--text); border: 1px solid #24395f;
+      border-radius: 8px; padding: 6px; font-size: 0.75rem; cursor: pointer;
+    }
+    .preset:hover { border-color: var(--cyan); }
+    .vitals-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px;
+    }
+    .vital {
+      background: #08101f; border: 1px solid #1a2a47; border-radius: 10px; padding: 10px;
+    }
+    .vital .lbl { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; }
+    .vital .val { font-size: 1.35rem; font-weight: 800; margin-top: 2px; }
+    .vital .sub { font-size: 0.72rem; color: var(--muted); }
+    .canvas-box {
+      background: #030710; border: 1px solid #1a2d4c; border-radius: 10px;
+      padding: 8px; margin-bottom: 12px; position: relative;
+    }
+    .canvas-title {
+      position: absolute; top: 8px; left: 12px; font-size: 0.72rem;
+      font-weight: 700; letter-spacing: 0.6px; opacity: 0.9;
+    }
+    canvas { width: 100%; display: block; }
+    .body-wrap { display: flex; flex-direction: column; align-items: center; }
+    svg.anatomy { width: 240px; height: 430px; filter: drop-shadow(0 0 18px rgba(0,229,255,0.18)); }
+    .organ { transition: fill 0.4s, filter 0.4s; cursor: pointer; }
+    .organ:hover { filter: brightness(1.35); }
+    .organ-info {
+      width: 100%; margin-top: 10px; background: #08101f; border: 1px solid #1b2d4d;
+      border-radius: 10px; padding: 10px; font-size: 0.8rem; line-height: 1.5;
+    }
+    .bottom-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 0 24px 24px;
+    }
+    @media (max-width: 1200px) { .bottom-grid { grid-template-columns: 1fr; } }
+    .bar-row { margin: 8px 0; font-size: 0.8rem; }
+    .bar-bg { height: 10px; background: #101c33; border-radius: 99px; overflow: hidden; margin-top: 4px; }
+    .bar-fill { height: 100%; border-radius: 99px; transition: width 0.4s; }
+    .status-line { font-size: 0.78rem; color: var(--green); margin-top: 8px; min-height: 18px; }
+    .repo-pill {
+      display: inline-block; padding: 3px 8px; margin: 3px; border-radius: 6px;
+      font-size: 0.72rem; background: #10203b; border: 1px solid #24406e; color: #b8d4ff;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="pulse-dot" id="liveDot"></div>
+      <div>
+        <h1>DİJİTAL İNSAN İKİZİ — 7 KATMANLI KOMUTA MERKEZİ</h1>
+        <span>OpenHumSim-RL (333 Değişken) × Hodgkin-Huxley 1952 × Denis Noble 1962 × LP-FBA × PhysiCell ABM</span>
+      </div>
+    </div>
+    <div class="badges">
+      <div class="badge" id="badgeRepos">14 Açık Kaynak Alt Modül</div>
+      <div class="badge" style="color:var(--green)">333 Fizyolojik Durum</div>
+      <div class="badge" style="color:var(--purple)">Canlı Telemetri HUD</div>
+    </div>
+  </header>
+
+  <section class="layout">
+    <!-- SOL: KONTROL KONSOLU -->
+    <div class="card">
+      <h2>🧪 Müdahale & Stres Konsolu</h2>
+      <div class="preset-row">
+        <button class="preset" onclick="uygulaPreset('dinlenme')">🧘 Dinlenme</button>
+        <button class="preset" onclick="uygulaPreset('egzersiz')">🏃 Ağır Egzersiz</button>
+        <button class="preset" onclick="uygulaPreset('ilac')">💊 hERG Toksisite</button>
+        <button class="preset" onclick="uygulaPreset('hipoksi')">🫁 Akut Hipoksi</button>
+      </div>
+      <div class="ctrl"><label>Egzersiz Şiddeti <b id="v_egz">0.35</b></label><input id="i_egz" type="range" min="0" max="1" step="0.05" value="0.35"></div>
+      <div class="ctrl"><label>Oral Karbonhidrat (g) <b id="v_karb">50</b></label><input id="i_karb" type="range" min="0" max="120" step="5" value="50"></div>
+      <div class="ctrl"><label>İnsülin (ünite) <b id="v_ins">0</b></label><input id="i_ins" type="range" min="0" max="15" step="0.5" value="0"></div>
+      <div class="ctrl"><label>Oral İlaç Dozu (mg) <b id="v_ilac">120</b></label><input id="i_ilac" type="range" min="0" max="300" step="10" value="120"></div>
+      <div class="ctrl"><label>Solunan Oksijen FiO₂ <b id="v_fio2">0.21</b></label><input id="i_fio2" type="range" min="0.13" max="0.55" step="0.01" value="0.21"></div>
+      <div class="ctrl"><label>hERG Kanal Blokajı <b id="v_herg">0.25</b></label><input id="i_herg" type="range" min="0" max="0.75" step="0.05" value="0.25"></div>
+      <div class="ctrl"><label>T-Hücresi İmmün Gücü <b id="v_imm">0.85</b></label><input id="i_imm" type="range" min="0.1" max="1.0" step="0.05" value="0.85"></div>
+      <button class="btn btn-primary" onclick="simuleEt()">🚀 7 Katmanı Birleştir & Çalıştır</button>
+      <button class="btn btn-agent" onclick="otonomAjanCalistir()">🤖 Otonom Yoğun Bakım Ajanı (Kurtarma)</button>
+      <div class="status-line" id="statusLine">Motor başlatılıyor...</div>
+    </div>
+
+    <!-- ORTA: İNTERAKTİF DİJİTAL İNSAN ANATOMİSİ -->
+    <div class="card body-wrap">
+      <h2 style="width:100%">🧍‍♂️ Canlı Dijital İkiz Anatomisi</h2>
+      <svg class="anatomy" viewBox="0 0 220 420">
+        <!-- Vücut silüeti -->
+        <path d="M110,18 C126,18 136,30 136,46 C136,60 128,70 122,74 L148,88 C164,96 172,116 174,150 L180,225 L162,228 L155,155 L148,145 L146,238 L156,390 L134,394 L118,265 L102,265 L86,394 L64,390 L74,238 L72,145 L65,155 L58,228 L40,225 L46,150 C48,116 56,96 72,88 L98,74 C92,70 84,60 84,46 C84,30 94,18 110,18 Z"
+              fill="#0c1b33" stroke="#284c7e" stroke-width="2" />
+        <!-- Beyin (Hodgkin-Huxley) -->
+        <ellipse id="org_beyin" class="organ" cx="110" cy="40" rx="18" ry="14" fill="#a78bfa" onclick="organSec('beyin')"/>
+        <!-- Akciğerler (SpO2) -->
+        <path id="org_akciger_l" class="organ" d="M84,104 C72,110 70,145 78,162 L102,158 L102,108 Z" fill="#00e5ff" opacity="0.8" onclick="organSec('akciger')"/>
+        <path id="org_akciger_r" class="organ" d="M136,104 C148,110 150,145 142,162 L118,158 L118,108 Z" fill="#00e5ff" opacity="0.8" onclick="organSec('akciger')"/>
+        <!-- Kalp (Noble 1962 + EKG) -->
+        <path id="org_kalp" class="organ" d="M112,126 C106,118 96,122 98,134 C100,144 112,154 112,154 C112,154 124,144 126,134 C128,122 118,118 112,126 Z" fill="#ff3b6b" onclick="organSec('kalp')"/>
+        <!-- Karaciğer (PBPK + Glikoz) -->
+        <path id="org_karaciger" class="organ" d="M80,168 L118,168 C116,184 102,190 82,188 Z" fill="#ffb800" opacity="0.85" onclick="organSec('karaciger')"/>
+        <!-- Böbrekler (GFR + K+) -->
+        <ellipse id="org_bobrek_l" class="organ" cx="92" cy="206" rx="8" ry="12" fill="#00f59b" onclick="organSec('bobrek')"/>
+        <ellipse id="org_bobrek_r" class="organ" cx="128" cy="206" rx="8" ry="12" fill="#00f59b" onclick="organSec('bobrek')"/>
+      </svg>
+      <div class="organ-info" id="organInfo">
+        <b>Organ İnceleyici:</b> Detaylı hücresel/sistemik telemetri için vücuttaki herhangi bir organa tıklayın.
+      </div>
+    </div>
+
+    <!-- SAĞ: CANLI AKAN ICU TELEMETRİ MONİTÖRÜ -->
+    <div class="card">
+      <h2>📡 Canlı Yoğun Bakım Telemetri Monitörü (OpenHumSim-RL 333 Değişken)</h2>
+      <div class="vitals-grid">
+        <div class="vital"><div class="lbl">Nabız / Tansiyon</div><div class="val" style="color:var(--green)" id="m_hr">--</div><div class="sub" id="m_bp">-- mmHg</div></div>
+        <div class="vital"><div class="lbl">SpO₂ / Kan pH</div><div class="val" style="color:var(--cyan)" id="m_spo2">--</div><div class="sub" id="m_ph">pH --</div></div>
+        <div class="vital"><div class="lbl">Glikoz / İnsülin</div><div class="val" style="color:var(--amber)" id="m_glu">--</div><div class="sub" id="m_ins">-- uU/mL</div></div>
+        <div class="vital"><div class="lbl">Noble APD90 / GFR</div><div class="val" style="color:var(--red)" id="m_apd">--</div><div class="sub" id="m_gfr">GFR -- mL/dk</div></div>
+      </div>
+
+      <div class="canvas-box">
+        <div class="canvas-title" style="color:var(--green)">ECG LEAD II — CANLI P-QRS-T (OpenHumSim-RL K+ & hERG → Katman 5)</div>
+        <canvas id="cvEcg" height="125"></canvas>
+      </div>
+      <div class="canvas-box">
+        <div class="canvas-title" style="color:var(--red)">DENIS NOBLE (1962) KALP PURKİNJE AKSİYON POTANSİYELİ (mV)</div>
+        <canvas id="cvNoble" height="115"></canvas>
+      </div>
+      <div class="canvas-box">
+        <div class="canvas-title" style="color:var(--purple)">HODGKIN–HUXLEY (1952) NÖRON İYON KANALI ATEŞLEMESİ (mV)</div>
+        <canvas id="cvHH" height="110"></canvas>
+      </div>
+    </div>
+  </section>
+
+  <!-- ALT 3 LABORATUVAR KARTI -->
+  <section class="bottom-grid">
+    <!-- KART 1: PHYSICELL ABM TÜMÖR-BAĞIŞIKLIK -->
+    <div class="card">
+      <h2>🧫 Katman 4: 2B Tümör–T-Hücresi Savaşı (ABM)</h2>
+      <div class="canvas-box" style="margin-bottom:8px;">
+        <canvas id="cvAbm" height="210"></canvas>
+      </div>
+      <div style="font-size:0.8rem; color:var(--muted)" id="abmStats">Kırmızı: Tümör | Yeşil: T-Hücresi | Gri: Nekrotik Çekirdek</div>
+    </div>
+
+    <!-- KART 2: LP-FBA METABOLİZMA & OTONOM AJAN -->
+    <div class="card">
+      <h2>⚡ Katman 3 LP-FBA Metabolizma & 🤖 Otonom Ajan</h2>
+      <div id="fbaBox">
+        <div class="bar-row">ATP Üretim Akısı: <b id="fba_atp">--</b><div class="bar-bg"><div id="bar_atp" class="bar-fill" style="width:0%;background:var(--green)"></div></div></div>
+        <div class="bar-row">Aerobik Oksidatif Pay: <b id="fba_aer">--</b><div class="bar-bg"><div id="bar_aer" class="bar-fill" style="width:0%;background:var(--cyan)"></div></div></div>
+        <div class="bar-row">Hipoksik Laktat Fermantasyonu: <b id="fba_lac">--</b><div class="bar-bg"><div id="bar_lac" class="bar-fill" style="width:0%;background:var(--amber)"></div></div></div>
+      </div>
+      <hr style="border-color:var(--panel-border); margin:12px 0;">
+      <div id="agentBox" style="font-size:0.82rem; line-height:1.6; color:var(--muted)">
+        <b>Otonom Yoğun Bakım Ajanı:</b> Sol paneldeki yeşil butona basarak OpenHumSim-RL üzerinde akut hipoksi + hiperglisemi kurtarma kıyaslamasını canlı çalıştırın.
+      </div>
+    </div>
+
+    <!-- KART 3: 14 ALT MODÜL & CELLML/SBML -->
+    <div class="card">
+      <h2>🧩 Bağlı 14 Açık Kaynak Alt Modül & CellML/SBML</h2>
+      <div id="repoList" style="margin-bottom:10px;">Yükleniyor...</div>
+      <div style="font-size:0.78rem; color:var(--cyan); margin-bottom:4px;">Alt Modüllerden Canlı Ayrıştırılan Standart Modeller:</div>
+      <div id="modelList" style="font-size:0.76rem; color:var(--muted); line-height:1.5;">Yükleniyor...</div>
+    </div>
+  </section>
+
+  <script>
+    let sonVeri = null;
+    let ecgPhase = 0;
+
+    // Slider değerlerini canlı güncelle
+    ["egz","karb","ins","ilac","fio2","herg","imm"].forEach(k => {
+      const el = document.getElementById("i_" + k);
+      el.addEventListener("input", () => document.getElementById("v_" + k).textContent = el.value);
+    });
+
+    function uygulaPreset(tip) {
+      const p = {
+        dinlenme: { egz:0.0, karb:0, ins:0, ilac:0, fio2:0.21, herg:0.0, imm:0.85 },
+        egzersiz: { egz:0.85, karb:60, ins:0, ilac:0, fio2:0.21, herg:0.0, imm:0.85 },
+        ilac:     { egz:0.1, karb:20, ins:0, ilac:260, fio2:0.21, herg:0.60, imm:0.90 },
+        hipoksi:  { egz:0.25, karb:10, ins:0, ilac:40, fio2:0.14, herg:0.10, imm:0.65 },
+      }[tip];
+      Object.entries(p).forEach(([k, v]) => {
+        document.getElementById("i_" + k).value = v;
+        document.getElementById("v_" + k).textContent = v;
+      });
+      simuleEt();
+    }
+
+    function drawLine(canvasId, ys, color, yMin, yMax) {
+      const cv = document.getElementById(canvasId);
+      const ctx = cv.getContext("2d");
+      cv.width = cv.clientWidth || 500;
+      const w = cv.width, h = cv.height;
+      ctx.clearRect(0, 0, w, h);
+      // Hafif ızgara
+      ctx.strokeStyle = "rgba(35, 60, 100, 0.25)";
+      ctx.lineWidth = 1;
+      for (let gx = 0; gx < w; gx += 40) { ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, h); ctx.stroke(); }
+      for (let gy = 0; gy < h; gy += 28) { ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(w, gy); ctx.stroke(); }
+      if (!ys || ys.length < 2) return;
+      ctx.strokeStyle = color; ctx.lineWidth = 2.2;
+      ctx.shadowColor = color; ctx.shadowBlur = 6;
+      ctx.beginPath();
+      for (let i = 0; i < ys.length; i++) {
+        const x = (i / (ys.length - 1)) * w;
+        const norm = (ys[i] - yMin) / Math.max(1e-6, yMax - yMin);
+        const y = h - 14 - Math.max(0, Math.min(1, norm)) * (h - 28);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+
+    function drawAbm(abm) {
+      const cv = document.getElementById("cvAbm");
+      const ctx = cv.getContext("2d");
+      cv.width = cv.clientWidth || 360;
+      const w = cv.width, h = cv.height;
+      ctx.clearRect(0, 0, w, h);
+      // Oksijen/ilaç merkez halesi
+      const grad = ctx.createRadialGradient(w/2, h/2, 8, w/2, h/2, Math.min(w,h)/2);
+      grad.addColorStop(0, "rgba(255,59,107,0.16)");
+      grad.addColorStop(1, "rgba(0,229,255,0.06)");
+      ctx.fillStyle = grad; ctx.fillRect(0,0,w,h);
+
+      const drawDots = (pts, color, r) => {
+        ctx.fillStyle = color;
+        pts.forEach(([x, y]) => {
+          ctx.beginPath();
+          ctx.arc((x/100)*w, (y/100)*h, r, 0, Math.PI*2);
+          ctx.fill();
+        });
+      };
+      drawDots(abm.nekrotik_konum || [], "#64748b", 3.5);
+      drawDots(abm.tumor_konum || [], "#ff3b6b", 4.2);
+      drawDots(abm.t_hucresi_konum || [], "#00f59b", 3.8);
+      document.getElementById("abmStats").innerHTML =
+        `Son Tümör: <b style="color:var(--red)">${abm.son_tumor_sayisi}</b> | ` +
+        `Öldürülen: <b style="color:var(--green)">${abm.oldurulen_toplam}</b> | ` +
+        `T-Hücresi: <b>${abm.t_hucresi_konum.length}</b>`;
+    }
+
+    function organSec(organ) {
+      if (!sonVeri) return;
+      const oz = sonVeri.son_ozet;
+      const metin = {
+        beyin: `<b>🧠 Beyin (Hodgkin-Huxley 1952):</b> Ateşleme Frekansı <b>${sonVeri.hodgkin_huxley.frekans_hz.toFixed(1)} Hz</b> (${sonVeri.hodgkin_huxley.atesleme_sayisi} aksiyon potansiyeli).`,
+        akciger: `<b>🫁 Akciğerler (OpenHumSim-RL):</b> SpO₂ <b>%${oz.spo2_yuzde.toFixed(1)}</b> | Arteriyel pH <b>${oz.kan_ph.toFixed(2)}</b>.`,
+        kalp: `<b>🫀 Kalp (Noble 1962 + EKG):</b> Nabız <b>${oz.kalp_hizi_bpm.toFixed(1)} bpm</b> | Tansiyon <b>${oz.tansiyon_mmHg} mmHg</b> | APD90 <b>${sonVeri.noble_1962.apd90_ms.toFixed(0)} ms</b> | Debi <b>${oz.kalp_debisi_L_dk.toFixed(2)} L/dk</b>.`,
+        karaciger: `<b>🧪 Karaciğer (Dalla Man + FBA):</b> Glikoz <b>${oz.glikoz_mg_dl.toFixed(1)} mg/dL</b> | İnsülin <b>${oz.insulin_uU_ml.toFixed(1)} uU/mL</b> | Laktat <b>${oz.laktat_mmol_l.toFixed(2)} mmol/L</b>.`,
+        bobrek: `<b>💧 Böbrekler (Renal/RAAS):</b> GFR <b>${oz.gfr_ml_dk.toFixed(1)} mL/dk</b> | Serum K⁺ <b>${oz.potasyum_mmol_l.toFixed(2)} mmol/L</b>.`,
+      }[organ];
+      document.getElementById("organInfo").innerHTML = metin;
+    }
+
+    function renkGuncelle(oz, noble) {
+      document.getElementById("org_akciger_l").setAttribute("fill", oz.spo2_yuzde < 90 ? "#ff3b6b" : "#00e5ff");
+      document.getElementById("org_akciger_r").setAttribute("fill", oz.spo2_yuzde < 90 ? "#ff3b6b" : "#00e5ff");
+      document.getElementById("org_kalp").setAttribute("fill", noble.apd90_ms > 500 ? "#ffb800" : "#ff3b6b");
+      document.getElementById("org_bobrek_l").setAttribute("fill", oz.gfr_ml_dk < 60 ? "#ffb800" : "#00f59b");
+      document.getElementById("org_bobrek_r").setAttribute("fill", oz.gfr_ml_dk < 60 ? "#ffb800" : "#00f59b");
+    }
+
+    async function simuleEt() {
+      const st = document.getElementById("statusLine");
+      st.style.color = "var(--amber)";
+      st.textContent = "⏳ OpenHumSim-RL (333 değişken) + Katman 1-5 çözülüyor...";
+      const payload = {
+        sure_dk: 30.0,
+        egzersiz_siddeti: parseFloat(document.getElementById("i_egz").value),
+        oral_karbonhidrat_g: parseFloat(document.getElementById("i_karb").value),
+        insulin_unite: parseFloat(document.getElementById("i_ins").value),
+        oral_ilac_mg: parseFloat(document.getElementById("i_ilac").value),
+        fio2: parseFloat(document.getElementById("i_fio2").value),
+        herg_ek_blokaj: parseFloat(document.getElementById("i_herg").value),
+        immun_aktivasyon: parseFloat(document.getElementById("i_imm").value),
+      };
+      const res = await fetch("/api/canli-urun", {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+      });
+      sonVeri = await res.json();
+      const oz = sonVeri.son_ozet;
+
+      document.getElementById("m_hr").textContent = `${oz.kalp_hizi_bpm.toFixed(1)} bpm`;
+      document.getElementById("m_bp").textContent = `${oz.tansiyon_mmHg} mmHg | Debi ${oz.kalp_debisi_L_dk.toFixed(1)} L/dk`;
+      document.getElementById("m_spo2").textContent = `%${oz.spo2_yuzde.toFixed(1)}`;
+      document.getElementById("m_ph").textContent = `pH ${oz.kan_ph.toFixed(2)} | K+ ${oz.potasyum_mmol_l.toFixed(2)}`;
+      document.getElementById("m_glu").textContent = `${oz.glikoz_mg_dl.toFixed(1)}`;
+      document.getElementById("m_ins").textContent = `${oz.insulin_uU_ml.toFixed(1)} uU/mL | Laktat ${oz.laktat_mmol_l.toFixed(2)}`;
+      document.getElementById("m_apd").textContent = `${sonVeri.noble_1962.apd90_ms.toFixed(0)} ms`;
+      document.getElementById("m_gfr").textContent = `GFR ${oz.gfr_ml_dk.toFixed(1)} mL/dk`;
+
+      drawLine("cvNoble", sonVeri.noble_1962.voltaj_mV, "#ff3b6b", -105, 50);
+      drawLine("cvHH", sonVeri.hodgkin_huxley.voltaj_mV, "#a78bfa", -85, 55);
+      drawAbm(sonVeri.abm_doku);
+      renkGuncelle(oz, sonVeri.noble_1962);
+      organSec("kalp");
+
+      const fba = sonVeri.fba_metabolizma;
+      document.getElementById("fba_atp").textContent = `${fba.atp_akisi_mmol_g_saat.toFixed(1)} mmol/g·saat`;
+      document.getElementById("bar_atp").style.width = `${Math.min(100, (fba.atp_akisi_mmol_g_saat / 300) * 100)}%`;
+      document.getElementById("fba_aer").textContent = `%${(fba.aerobik_oran * 100).toFixed(0)}`;
+      document.getElementById("bar_aer").style.width = `${fba.aerobik_oran * 100}%`;
+      document.getElementById("fba_lac").textContent = `${fba.laktat_akisi.toFixed(1)} mmol/g·saat`;
+      document.getElementById("bar_lac").style.width = `${Math.min(100, (fba.laktat_akisi / 25) * 100)}%`;
+
+      st.style.color = "var(--green)";
+      st.textContent = `✅ Tamamlandı (${sonVeri.toplam_durum_degiskeni} fizyolojik değişken + Katman 1–5 canlı)`;
+    }
+
+    async function otonomAjanCalistir() {
+      const box = document.getElementById("agentBox");
+      box.innerHTML = "⏳ Otonom Yoğun Bakım Ajanı OpenHumSim-RL kriz senaryosunu çözüyor...";
+      const res = await fetch("/api/otonom-ajan", { method: "POST" });
+      const data = await res.json();
+      const oz = data.ozet;
+      box.innerHTML =
+        `<b style="color:var(--green)">🤖 Otonom Yoğun Bakım Kurtarma Raporu:</b><br>` +
+        `• Müdahalesiz Min SpO₂: <b style="color:var(--red)">%${oz.mudahalesiz_min_spo2.toFixed(1)}</b> → Otonom Ajan: <b style="color:var(--green)">%${oz.ajan_min_spo2.toFixed(1)}</b> (+${oz.spo2_kazanci_puan.toFixed(1)} puan)<br>` +
+        `• Müdahalesiz Pik Glikoz: <b>${oz.mudahalesiz_pik_glikoz.toFixed(1)}</b> → Otonom Ajan: <b style="color:var(--cyan)">${oz.ajan_pik_glikoz.toFixed(1)} mg/dL</b>`;
+    }
+
+    // 60 FPS Canlı Akan EKG Animasyonu
+    function animateEcg() {
+      if (sonVeri && sonVeri.ekg_mV && sonVeri.ekg_mV.length > 20) {
+        const arr = sonVeri.ekg_mV;
+        ecgPhase = (ecgPhase + 2) % arr.length;
+        const shifted = arr.slice(ecgPhase).concat(arr.slice(0, ecgPhase));
+        drawLine("cvEcg", shifted, "#00f59b", -0.45, 1.35);
+      }
+      requestAnimationFrame(animateEcg);
+    }
+
+    async function yukleEkosistem() {
+      const [r1, r2] = await Promise.all([fetch("/ekosistem"), fetch("/modeller/standart?limit=6")]);
+      const eko = await r1.json();
+      const mod = await r2.json();
+      document.getElementById("badgeRepos").textContent = `${eko.toplam} Açık Kaynak Alt Modül`;
+      document.getElementById("repoList").innerHTML = eko.alt_moduller
+        .map(m => `<span class="repo-pill">K${m.katman} · ${m.ad}</span>`).join("");
+      document.getElementById("modelList").innerHTML = mod.modeller
+        .map(m => `• <b>[${m.format}]</b> ${m.model_adi} (${m.bilesen_sayisi || m.tur_sayisi} bileşen)`).join("<br>");
+    }
+
+    yukleEkosistem();
+    simuleEt();
+    requestAnimationFrame(animateEcg);
+  </script>
+</body>
+</html>

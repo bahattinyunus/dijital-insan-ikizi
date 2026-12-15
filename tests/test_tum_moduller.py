@@ -305,6 +305,48 @@ class TestBirlesikTumInsanVeEkosistem(unittest.TestCase):
         self.assertGreater(sonuc["son_ozet"]["spo2_yuzde"], 85.0)
         self.assertTrue(np.all(np.isfinite(sonuc["ekg_sinyali"]["ekg_mV"])))
 
+    def test_ileri_biyofizik_abm_otonom_ajan_ve_komuta_api(self) -> None:
+        from fastapi.testclient import TestClient
+
+        from cekirdek_simulasyon.katman_3_hucre.iyon_kanali_ve_fba import (
+            HodgkinHuxleyNoron,
+            InsanMetabolikFBA,
+            Noble1962KalpHucresi,
+        )
+        from cekirdek_simulasyon.katman_4_doku_malzeme.ajan_tabanli_doku import (
+            AjanTabanliDokuSimulasyonu,
+        )
+        from tip_ve_klinik_uygulama.otonom_tedavi_ajani import OtonomKlinikTedaviAjani
+        from uygulama.api_sunucusu import app
+
+        hh = HodgkinHuxleyNoron().simule_et(uyari_akimi_uA_cm2=12.0)
+        self.assertGreaterEqual(hh["atesleme_sayisi"], 1)
+
+        noble_norm = Noble1962KalpHucresi().simule_et(herg_blokaji=0.0)
+        noble_blok = Noble1962KalpHucresi().simule_et(herg_blokaji=0.5)
+        self.assertGreater(noble_blok["apd90_ms"], noble_norm["apd90_ms"])
+
+        fba_norm = InsanMetabolikFBA().coz(maks_glikoz_akisi=10.0, maks_oksijen_akisi=60.0)
+        fba_hip = InsanMetabolikFBA().coz(maks_glikoz_akisi=10.0, maks_oksijen_akisi=5.0)
+        self.assertGreater(fba_norm["atp_akisi_mmol_g_saat"], fba_hip["atp_akisi_mmol_g_saat"])
+        self.assertGreater(fba_hip["laktat_akisi"], fba_norm["laktat_akisi"])
+
+        abm = AjanTabanliDokuSimulasyonu().simule_et(adim_sayisi=25, ilac_konsantrasyonu=0.5)
+        self.assertGreater(abm["oldurulen_toplam"], 0)
+
+        ajan = OtonomKlinikTedaviAjani().kriz_ve_kurtarma_kiyasla(sure_dk=15.0, adim_dk=5.0)
+        self.assertGreater(ajan["ozet"]["ajan_min_spo2"], ajan["ozet"]["mudahalesiz_min_spo2"])
+
+        client = TestClient(app)
+        self.assertEqual(client.get("/").status_code, 200)
+        r_canli = client.post("/api/canli-urun", json={"sure_dk": 15.0, "egzersiz_siddeti": 0.3})
+        self.assertEqual(r_canli.status_code, 200)
+        veri = r_canli.json()
+        self.assertIn("noble_1962", veri)
+        self.assertIn("hodgkin_huxley", veri)
+        self.assertIn("fba_metabolizma", veri)
+        self.assertIn("abm_doku", veri)
+
 
 if __name__ == "__main__":
     unittest.main()
