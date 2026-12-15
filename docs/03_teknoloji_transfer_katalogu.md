@@ -1,5 +1,7 @@
 # 03. Biyomimetik Teknoloji Transfer Kataloğu
 
+![Biyomimetik Teknoloji Transferi](gorseller/biyomimetik_teknolojiler.jpg)
+
 Bu doküman, `dijital-insan-ikizi` projesindeki her biyolojik mekanizmanın hangi **sağlıktan bağımsız mühendislik teknolojisine** dönüştürüldüğünü ve depodaki karşılık gelen modülü özetler.
 
 ---

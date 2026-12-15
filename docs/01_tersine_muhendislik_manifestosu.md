@@ -1,5 +1,7 @@
 # 01. Biyolojik Tersine Mühendislik Manifestosu
 
+![Dijital İnsan İkizi](gorseller/hero_dijital_insan_ikizi.jpg)
+
 > *"Parçaları tek tek anlamak, bütünün nasıl davrandığını anlamaya yetmez; çünkü yaşam, parçaların birbirleriyle kurduğu dinamik ilişkilerde ortaya çıkar (emergence)."*  
 > — **Denis Noble**, *The Music of Life*
 

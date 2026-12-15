@@ -1,5 +1,7 @@
 # 04. Hesaplama Duvarını Aşmak: Vekil Yapay Zekâ Modelleri (Neural Surrogates)
 
+![Vekil Yapay Zekâ Ölçek Köprüsü](gorseller/vekil_yapay_zeka_koprusu.jpg)
+
 ## 1. Hesaplama Duvarı Problemi
 
 Yetişkin bir insan vücudu ortalama $3.7 \times 10^{13}$ hücre içerir. Her bir hücrenin içinde ise $10^9$ mertebesinde protein etkileşimi gerçekleşir.

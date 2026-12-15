@@ -1,5 +1,7 @@
 # 02. 7 Katmanlı Çok Ölçekli Fizik ve Sınır Koşulları Mimarisi
 
+![7 Katmanlı Çok Ölçekli Mimari](gorseller/yedi_katmanli_mimari.jpg)
+
 İnsan organizmasını baştan sona modellemek, uzayda **10 mertebe** ($10^{-10}\text{ m} \rightarrow 10^{0}\text{ m}$) ve zamanda **20 mertebe** ($10^{-12}\text{ s} \rightarrow 10^{8}\text{ s}$) aralığını kapsar. Tek bir diferansiyel denklem seti bu zaman-uzay ölçeklerini doğrudan çözemeyeceği için **`dijital-insan-ikizi`** hiyerarşik sınır koşulu aktarımı (*scale bridging*) uygular.
 
 ---
